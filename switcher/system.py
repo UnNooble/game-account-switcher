@@ -49,9 +49,71 @@ def forget_everything(data_root):
     shutil.rmtree(root, ignore_errors=True)
 
 
+# ---------------------------------------------------------------- one window: a second launch wakes the first
+# The open app waits on a named Windows event. Opening the app again (Start menu, desktop or taskbar shortcut)
+# sets it, and the open app shows its window. An account shortcut (--play <id>) leaves the id in a small file.
+WAKE_EVENT = "Local\\ValorantProfiles-wake"
+WAKE_FILE = "wake.txt"
+
+
+def wake_event():
+    """Called by the open app: the handle it checks for wake-ups (None if Windows refused)."""
+    try:
+        import ctypes
+        from ctypes import wintypes
+        kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel.CreateEventW.argtypes = [ctypes.c_void_p, wintypes.BOOL, wintypes.BOOL, wintypes.LPCWSTR]
+        kernel.CreateEventW.restype = wintypes.HANDLE
+        return kernel.CreateEventW(None, False, False, WAKE_EVENT) or None   # auto-reset, starts unset
+    except Exception:
+        return None
+
+
+def woken(handle) -> bool:
+    """True once for each time the app was opened again."""
+    try:
+        import ctypes
+        return ctypes.windll.kernel32.WaitForSingleObject(handle, 0) == 0
+    except Exception:
+        return False
+
+
+def wake_running_app(data_root, play_id=None) -> bool:
+    """Called by a second launch: ask the open app to show its window. False if it couldn't be reached."""
+    try:
+        import ctypes
+        from ctypes import wintypes
+        kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel.OpenEventW.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.LPCWSTR]
+        kernel.OpenEventW.restype = wintypes.HANDLE
+        handle = kernel.OpenEventW(0x0002, False, WAKE_EVENT)   # EVENT_MODIFY_STATE
+        if not handle:
+            return False   # an older version is open: it shows its own message
+        if play_id:
+            Path(data_root, WAKE_FILE).write_text(play_id, encoding="utf-8")
+        ctypes.windll.user32.AllowSetForegroundWindow(-1)   # let the open app come to the front
+        ok = bool(kernel.SetEvent(handle))
+        kernel.CloseHandle(handle)
+        return ok
+    except Exception:
+        return False
+
+
+def take_wake_request(data_root):
+    """The account id a shortcut asked to play, if any (read once)."""
+    path = Path(data_root, WAKE_FILE)
+    try:
+        value = path.read_text(encoding="utf-8").strip()
+        path.unlink()
+        return value or None
+    except OSError:
+        return None
+
+
 # ---------------------------------------------------------------- tidy up after the game starts
-# Windows that may be minimized once VALORANT runs. They are only minimized, never closed: the game needs the
-# Riot Client running, and the stats overlay needs Overwolf. The game's own window is never in this list.
+# Windows that are closed once VALORANT runs, the same as pressing their X: the Riot Client and Overwolf keep
+# running next to the clock (the game needs the Riot Client, the stats overlay needs Overwolf). The game's own
+# window is never in this list.
 TIDY_PROCESSES = {"riot client.exe", "riotclientux.exe", "riotclientuxrender.exe",
                   "overwolf.exe", "overwolfbrowser.exe"}
 GAME_PROCESSES = {"valorant-win64-shipping.exe", "valorant.exe"}
@@ -65,8 +127,9 @@ def game_running() -> bool:
         return False
 
 
-def minimize_windows(names=TIDY_PROCESSES) -> int:
-    """Minimize the visible, normal app windows of these processes without taking focus. Returns how many."""
+def close_windows(names=TIDY_PROCESSES, skip=None) -> int:
+    """Press X on the visible, normal app windows of these processes (each window once: handles in `skip` are
+    left alone, and the ones closed now are added to it). Returns how many."""
     try:
         import ctypes
         from ctypes import wintypes
@@ -75,7 +138,7 @@ def minimize_windows(names=TIDY_PROCESSES) -> int:
         return 0
     user32 = ctypes.windll.user32
     GWL_STYLE, GWL_EXSTYLE = -16, -20
-    WS_MINIMIZEBOX, WS_EX_TOOLWINDOW, SW_SHOWMINNOACTIVE = 0x00020000, 0x00000080, 7
+    WS_MINIMIZEBOX, WS_EX_TOOLWINDOW, WM_CLOSE = 0x00020000, 0x00000080, 0x0010
     user32.GetWindowLongW.restype = ctypes.c_long
     names = {n.lower() for n in names}
     found, cache = [], {}
@@ -90,7 +153,9 @@ def minimize_windows(names=TIDY_PROCESSES) -> int:
 
     @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
     def visit(hwnd, _lparam):
-        if not user32.IsWindowVisible(hwnd) or user32.IsIconic(hwnd) or user32.GetWindow(hwnd, 4):  # 4 = owner
+        if not user32.IsWindowVisible(hwnd) or user32.GetWindow(hwnd, 4):  # 4 = owner
+            return True
+        if skip is not None and hwnd in skip:
             return True
         style, ex = user32.GetWindowLongW(hwnd, GWL_STYLE), user32.GetWindowLongW(hwnd, GWL_EXSTYLE)
         if not style & WS_MINIMIZEBOX or ex & WS_EX_TOOLWINDOW:   # overlays and helper windows are left alone
@@ -104,7 +169,9 @@ def minimize_windows(names=TIDY_PROCESSES) -> int:
     try:
         user32.EnumWindows(visit, 0)
         for hwnd in found:
-            user32.ShowWindowAsync(hwnd, SW_SHOWMINNOACTIVE)
+            user32.PostMessageW(hwnd, WM_CLOSE, 0, 0)   # what the X button sends; the app decides what "close" means
+            if skip is not None:
+                skip.add(hwnd)
     except Exception:
         return 0
     return len(found)

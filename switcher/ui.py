@@ -12,7 +12,7 @@ import time
 import tkinter as tk
 from tkinter import filedialog
 
-from . import APP_NAME, VERSION, icons, resource, updates, worker
+from . import APP_NAME, VERSION, icons, resource, system, updates, worker
 from . import theme as T
 from .errors import UserError
 from . import widgets
@@ -63,6 +63,7 @@ class App(tk.Tk):
         self._drag = None
         self._card_list = []
         self._logins = {}
+        self.wake = system.wake_event() if tray else None   # set when the app is opened a second time
         self.tray = Tray(store) if tray else None
         if self.tray and not self.tray.start():
             self.tray = None
@@ -1165,6 +1166,8 @@ class App(tk.Tk):
         return sheet.show()
 
     def poll(self):
+        if self.wake is not None and system.woken(self.wake):
+            self.woken()
         try:
             while True:
                 self.handle_update(self.update_events.get_nowait())
@@ -1238,14 +1241,23 @@ class App(tk.Tk):
     def toggle_tidy(self):
         self.store.set_tidy_after_launch(not self.store.read()["settings"]["tidy_after_launch"])
 
-    def tidy_after_launch(self, attempt=0, hidden=False):
+    def woken(self):
+        """The app was opened again from a shortcut: show this window (and play, for an account shortcut)."""
+        self.show_from_tray()
+        pid = system.take_wake_request(self.store.root)
+        profile = self.store.get(pid) if pid else None
+        if profile and not self.busy():
+            self.launch(profile)
+
+    def tidy_after_launch(self, attempt=0, hidden=False, closed=None):
         """Once VALORANT is running: this window goes to the tray (or the taskbar) once, and the Riot Client and
-        Overwolf/Tracker windows are minimized (never closed: the game and the overlay need them running).
-        Checked every 5 seconds for a minute, because the game takes a while to start and the Riot Client
-        window can pop up again while it loads. Opening the window yourself is never undone."""
-        from . import system
+        Overwolf/Tracker windows are closed the way their X button does it (both keep running next to the
+        clock: the game and the overlay need them). Checked every 5 seconds for a minute, because the game takes
+        a while to start and the Riot Client window can pop up again while it loads. Each window is closed
+        once, so a window you open yourself again stays open."""
         if not self.store.read()["settings"]["tidy_after_launch"] or self.busy():
             return
+        closed = set() if closed is None else closed
         if system.game_running():
             if not hidden:
                 hidden = True
@@ -1253,9 +1265,9 @@ class App(tk.Tk):
                     self.hide_to_tray()
                 else:
                     self.iconify()
-            system.minimize_windows()
+            system.close_windows(skip=closed)
         if attempt < 12:
-            self.after(5000, lambda: self.tidy_after_launch(attempt + 1, hidden))
+            self.after(5000, lambda: self.tidy_after_launch(attempt + 1, hidden, closed))
 
     def cycle_close_action(self):
         order = ["ask", "tray", "quit"]
@@ -1269,6 +1281,11 @@ class App(tk.Tk):
     def show_from_tray(self):
         self.deiconify()
         self.lift()
+        try:   # brings it in front of other apps too (allowed: the user just opened it)
+            self.attributes("-topmost", True)
+            self.after(200, lambda: self.attributes("-topmost", False))
+        except tk.TclError:
+            pass
         self.focus_force()
 
     def quit_app(self):
@@ -1280,6 +1297,13 @@ class App(tk.Tk):
             self.destroy()
 
     def destroy(self):
+        if getattr(self, "wake", None):
+            try:
+                import ctypes
+                ctypes.windll.kernel32.CloseHandle(self.wake)
+            except Exception:
+                pass
+            self.wake = None
         if getattr(self, "tray", None):
             self.tray.stop()
             self.tray = None

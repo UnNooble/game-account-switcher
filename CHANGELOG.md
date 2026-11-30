@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+- Opening the app again (Start menu, desktop or taskbar shortcut) while it's already running brings its window
+  back to the front instead of saying it's already open. An account's desktop shortcut also starts that account.
+- Tidy up after the game starts now closes the Riot Client and Overwolf/Tracker windows the same way their X
+  button does, so they leave the taskbar and wait next to the clock instead of sitting minimized.
+
 ## 3.11.0
 - Tray icon next to the clock: right-click it to play any account, open the window, or quit. The close button
   asks whether to keep the app in the tray or quit (with "Don't ask again"); change it in ··· → *Close button*.

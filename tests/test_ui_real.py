@@ -196,14 +196,14 @@ def test_tray_events_open_and_play(app, monkeypatch):
     assert played == [pid] and window.winfo_viewable()
 
 
-def test_tidy_after_launch_hides_once_and_minimizes_launchers(app, monkeypatch):
+def test_tidy_after_launch_hides_once_and_closes_launchers(app, monkeypatch):
     from switcher import system
     window, store = app
     window.deiconify()
     window.update()
     calls = []
     monkeypatch.setattr(system, "game_running", lambda: True)
-    monkeypatch.setattr(system, "minimize_windows", lambda *a: calls.append(1) or 1)
+    monkeypatch.setattr(system, "close_windows", lambda *a, **k: calls.append(1) or 1)
     window.tidy_after_launch()
     window.update()
     assert calls and window.state() == "iconic"          # no tray in tests: goes to the taskbar instead
@@ -219,7 +219,7 @@ def test_tidy_waits_for_the_game_and_can_be_turned_off(app, monkeypatch):
     window, store = app
     calls = []
     monkeypatch.setattr(system, "game_running", lambda: False)
-    monkeypatch.setattr(system, "minimize_windows", lambda *a: calls.append(1))
+    monkeypatch.setattr(system, "close_windows", lambda *a, **k: calls.append(1))
     window.tidy_after_launch()
     assert calls == []                                    # game not running yet: nothing minimized
     assert store.read()["settings"]["tidy_after_launch"] is True
@@ -315,3 +315,21 @@ def test_clicking_the_icon_opens_the_picker_and_picks_apply_at_once(app, monkeyp
     assert opened and not played
     store.update(pid, icon="glyph:star", color="#3ddc97")       # what a click on a tile does
     assert store.get(pid)["icon"] == "glyph:star"
+
+
+def test_opening_the_app_again_shows_the_window_and_plays(app, monkeypatch):
+    from switcher import system
+    window, store = app
+    store.add("Main")
+    pid = store.read()["profiles"][0]["id"]
+    played = []
+    monkeypatch.setattr(window, "launch", lambda p: played.append(p["id"]))
+    window.withdraw()
+    window.update()
+    (store.root / system.WAKE_FILE).write_text(pid, encoding="utf-8")   # what an account shortcut leaves
+    window.woken()
+    window.update()
+    assert window.winfo_viewable() and played == [pid]
+    assert not (store.root / system.WAKE_FILE).exists()
+    window.woken()                                       # plain second launch: only shows the window
+    assert played == [pid]

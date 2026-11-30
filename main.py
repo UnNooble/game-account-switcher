@@ -28,6 +28,9 @@ def main():
     kernel.CreateMutexW.restype = wintypes.HANDLE
     mutex = kernel.CreateMutexW(None, False, "Local\\ValorantProfiles-1")  # same name as v2: never run both
     if ctypes.get_last_error() == 183:  # ERROR_ALREADY_EXISTS
+        from switcher.system import wake_running_app
+        if wake_running_app(data_directory(), autoplay):
+            return 0   # the open window comes to the front (and plays, for an account shortcut)
         root = tk.Tk(); root.withdraw()
         messagebox.showinfo(APP_NAME, "The app is already open. Use PLAY in its window, or right-click its "
                             "icon next to the clock"
