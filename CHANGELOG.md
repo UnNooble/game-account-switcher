@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 3.12.0
 - Opening the app again (Start menu, desktop or taskbar shortcut) while it's already running brings its window
   back to the front instead of saying it's already open. An account's desktop shortcut also starts that account.
 - Tidy up after the game starts now closes the Riot Client and Overwolf/Tracker windows the same way their X
