@@ -71,8 +71,8 @@ class App(tk.Tk):
         self.configure(bg=T.BG)
         self._place_window()
         self.protocol("WM_DELETE_WINDOW", self.on_close)
-        self.report_callback_exception = lambda *a: self.error(
-            str(a[1]) if isinstance(a[1], UserError) else "That didn't work. Please try again.")
+        self.dead = False
+        self.report_callback_exception = self.callback_error
         self.open_menu_ref = None
         self.menu_closed_at = (None, 0.0)
         self.bind("<Escape>", lambda e: self.stop())
@@ -559,6 +559,20 @@ class App(tk.Tk):
 
     def error(self, text):
         self.notice("That didn't work", text)
+
+    def callback_error(self, kind, value, tb):
+        """An unexpected error in a button, timer or animation: written to log.txt (only code locations and the
+        error text, never passwords), and shown as a short message while the window is still open."""
+        if not isinstance(value, UserError):
+            import traceback
+            from .log import log
+            log("UI error: " + "".join(traceback.format_exception(kind, value, tb)).strip())
+        if self.dead:
+            return
+        try:
+            self.error(str(value) if isinstance(value, UserError) else "That didn't work. Please try again.")
+        except tk.TclError:
+            pass
 
     def ask_yes_no(self, heading, message, yes="Yes", no="Cancel", detail=None, on_top=False):
         sheet = Sheet(self, heading, on_top=on_top)
@@ -1166,6 +1180,8 @@ class App(tk.Tk):
         return sheet.show()
 
     def poll(self):
+        if self.dead:
+            return
         if self.wake is not None and system.woken(self.wake):
             self.woken()
         try:
@@ -1173,12 +1189,13 @@ class App(tk.Tk):
                 self.handle_update(self.update_events.get_nowait())
         except queue.Empty:
             pass
-        if self.tray:
-            try:
-                while True:
-                    self.handle_tray(self.tray.events.get_nowait())
-            except queue.Empty:
-                pass
+        try:
+            while self.tray and not self.dead:   # "Quit" from the tray removes the tray while this loop runs
+                self.handle_tray(self.tray.events.get_nowait())
+        except queue.Empty:
+            pass
+        if self.dead:
+            return
         try:
             while True:
                 kind, data = self.events.get_nowait()
@@ -1208,6 +1225,8 @@ class App(tk.Tk):
                     self.refresh()
         except queue.Empty:
             pass
+        if self.dead:
+            return
         if self.closing and not self.busy():
             self.destroy()
             return
@@ -1307,6 +1326,17 @@ class App(tk.Tk):
         if getattr(self, "tray", None):
             self.tray.stop()
             self.tray = None
+        self.dead = True
+        # Cancel every timer still waiting (status polling, the update check, animations). Otherwise one can
+        # fire after the window is gone, and Tk shows an "invalid command name" error box while closing.
+        try:
+            for job in self.tk.splitlist(self.tk.call("after", "info")):
+                try:
+                    self.tk.call("after", "cancel", job)
+                except tk.TclError:
+                    pass
+        except tk.TclError:
+            pass
         super().destroy()
 
     def handle_tray(self, event):

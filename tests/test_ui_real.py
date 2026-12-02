@@ -333,3 +333,40 @@ def test_opening_the_app_again_shows_the_window_and_plays(app, monkeypatch):
     assert not (store.root / system.WAKE_FILE).exists()
     window.woken()                                       # plain second launch: only shows the window
     assert played == [pid]
+
+
+def test_quit_from_tray_and_pending_timers_close_cleanly(tmp_path):
+    """Quit from the tray must not crash the status loop, and timers left waiting must not fire after closing
+    (Tk would show an "invalid command name" error box)."""
+    import queue
+    import tkinter as tk
+    from switcher.store import Store
+    from switcher.ui import App
+
+    class Creds:
+        def has(self, i): return False
+        def load(self, i): return None
+        def save(self, *a): pass
+        def delete(self, i): pass
+
+    class FakeTray:
+        def __init__(self):
+            self.events = queue.Queue()
+            self.stopped = False
+        def stop(self): self.stopped = True
+        def notify(self, *a): pass
+
+    store = Store(tmp_path)
+    store.add("Main")
+    try:
+        window = App(store, Creds())
+    except tk.TclError:
+        pytest.skip("no display")
+    errors = []
+    window.report_callback_exception = lambda *a: errors.append(a)
+    window.tk.createcommand("bgerror", lambda *a: errors.append(a))
+    tray = window.tray = FakeTray()
+    window.after(60000, lambda: errors.append("late timer"))
+    tray.events.put(("quit",))
+    window.poll()
+    assert tray.stopped and window.dead and errors == []

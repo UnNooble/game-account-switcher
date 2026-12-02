@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+- Fixed: closing the app could show an "invalid command name" error box, because timers still waiting
+  (status updates, the update check, animations) fired after the window was gone. They're now canceled first.
+- Fixed: Quit from the tray icon could fail with an error.
+- Unexpected errors are now written to log.txt (code locations and the error text only, no passwords), so
+  problems can be tracked down.
+
 ## 3.12.0
 - Opening the app again (Start menu, desktop or taskbar shortcut) while it's already running brings its window
   back to the front instead of saying it's already open. An account's desktop shortcut also starts that account.
