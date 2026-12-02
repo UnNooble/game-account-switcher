@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 3.12.1
 - Fixed: closing the app could show an "invalid command name" error box, because timers still waiting
   (status updates, the update check, animations) fired after the window was gone. They're now canceled first.
 - Fixed: Quit from the tray icon could fail with an error.
