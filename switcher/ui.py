@@ -593,11 +593,9 @@ class App(tk.Tk):
             return
         sheet = Sheet(self, "Add account")
         sheet.heading("Add an account")
-        sheet.text("Sign in with Google, or another way in Riot's window. Nothing is saved here but the "
-                   "login Riot keeps, so you never need to sign out of your other accounts.")
-        quick = tk.Frame(sheet.body, bg=T.SHEET)
-        quick.pack(fill="x", pady=(T.px(12), 0))
-
+        sheet.text("Pick how you sign in to Riot. Riot's sign-in window opens and the app presses that button "
+                   "for you; finish in the window or browser that opens. The app saves the login Riot keeps, so "
+                   "next time it's one click, and you never need to sign out of your other accounts.")
         def other(provider):
             try:
                 label = self.clean_name(name.get().strip()) if name.get().strip() else None
@@ -606,10 +604,7 @@ class App(tk.Tk):
                 return
             sheet.close(("other", label, provider))
 
-        Pill(quick, "Sign in with Google", lambda: other("google"), kind="outline", height=38, padx=18).pack(
-            side="left")
-        Pill(quick, "Apple, Xbox or other", lambda: other("riot"), kind="plain", height=38, padx=16).pack(
-            side="left", padx=(T.px(10), 0))
+        self.provider_buttons(sheet.body, other)
         sheet.text("Or let the app sign in with a Riot username and password, stored encrypted on this PC only:",
                    small=True)
         user = sheet.field("Riot username")
@@ -656,12 +651,33 @@ class App(tk.Tk):
             return self.begin(p["id"], None, True, p["label"])
         sheet = Sheet(self, "Sign in again")
         sheet.heading(f"Sign in to {p['label']} again")
-        sheet.text("Riot's sign-in window opens. Use the same account as before; the app keeps 'Stay signed in' "
-                   "ticked so it can switch to it later.")
-        sheet.buttons("Sign in with Google", lambda: "google", secondary="Other way", secondary_value="riot")
+        sheet.text("Pick how you signed in before. Riot's sign-in window opens and the app presses that button; "
+                   "finish there or in your browser.")
+        self.provider_buttons(sheet.body, sheet.close)
+        sheet.buttons("Other way", lambda: "riot")
         choice = sheet.show()
-        if choice in ("google", "riot"):
+        from .engine import PROVIDERS
+        if choice in PROVIDERS:
             self.begin(p["id"], None, True, p["label"], provider=choice)
+
+    def provider_buttons(self, parent, pick):
+        """A grid of sign-in choices like Riot's own page: Google, Apple, Facebook, Xbox, PlayStation, Other.
+        Names only: the companies' logos are theirs, and this app isn't affiliated with them."""
+        from .engine import PROVIDERS
+        grid = tk.Frame(parent, bg=T.SHEET)
+        grid.pack(fill="x", pady=(T.px(12), T.px(4)))
+        choices = [(key, name) for key, (name, _p) in PROVIDERS.items() if key != "riot"]
+        choices.append(("riot", "Other"))
+        inner = getattr(parent.winfo_toplevel(), "_wrap", T.px(456))   # the sheet's content width, in pixels
+        column = (inner - 2 * T.px(8)) / 3 / (T.px(1000) / 1000)          # one third of it, before scaling
+        for i, (key, name) in enumerate(choices):
+            Pill(grid, name, lambda k=key: pick(k), kind="outline" if i == 0 else "plain", height=38, padx=10,
+                 width=int(column)).grid(
+                row=i // 3, column=i % 3, sticky="ew", padx=(0 if i % 3 == 0 else T.px(8), 0),
+                pady=(0 if i < 3 else T.px(8), 0))
+        for c in range(3):
+            grid.columnconfigure(c, weight=1, uniform="provider")
+        return grid
 
     def edit_login(self, p):
         if self.guard_busy():

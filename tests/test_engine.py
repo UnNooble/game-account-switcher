@@ -824,3 +824,17 @@ def test_sign_in_again_with_google_refreshes_the_same_account(env):
     env.riot.typing = None
     again = env.engine.run(pid, relogin=True, provider="google")
     assert again == pid and len(env.store.read()["profiles"]) == 1
+
+
+def test_each_sign_in_choice_presses_its_own_riot_button(env):
+    from switcher.engine import PROVIDERS
+    import re
+    names = {"google": "Sign in with Google", "apple": "Sign in with Apple", "facebook": "Sign in with Facebook",
+             "xbox": "Sign in with Xbox", "playstation": "Sign in with PlayStation"}
+    for key, label in names.items():
+        assert re.search(PROVIDERS[key][1], label)
+        others = [v for k, v in names.items() if k != key]
+        assert not any(re.search(PROVIDERS[key][1], v) for v in others)
+    env.riot.ui = ui = SocialUI(env.riot)
+    env.engine.run(provider="apple")
+    assert ui.social_calls == [PROVIDERS["apple"][1]]

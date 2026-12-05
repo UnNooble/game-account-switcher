@@ -23,8 +23,8 @@ A small Windows app for people with more than one Riot account.
 ## Features
 
 - **One-click switching.** Click a card and the game starts on that account.
-- **Google, Apple, Xbox sign-in.** *Sign in with Google* opens Riot's own sign-in window with *Stay signed in*
-  ticked and presses its Google button; the app saves the login Riot keeps. No password is stored, and you never
+- **Google, Apple, Facebook, Xbox, PlayStation sign-in.** Pick one and the app opens Riot's own sign-in window
+  with *Stay signed in* ticked and presses that button; the app saves the login Riot keeps. No password is stored, and you never
   sign out of your other accounts.
 - **Hands-off first sign-in.** Enter username and password once. The app fills in Riot's sign-in window,
   ticks *Stay signed in*, presses the arrow, and launches the game.
@@ -59,7 +59,7 @@ Uninstall from **Settings → Apps**. The uninstaller asks whether to also delet
 
 ## Use
 
-1. **Add Account** → *Sign in with Google* (or *Apple, Xbox or other*), or a username and password → *Add & Sign In*.
+1. **Add Account** → pick how you sign in (Google, Apple, Facebook, Xbox, PlayStation, Other), or a username and password → *Add & Sign In*.
    A display name is optional; without one the account is named after its Riot ID.
 2. The app signs in, saves the login and starts the game. Complete a captcha yourself if Riot shows one.
 3. Repeat for each account. Afterwards click **Play** on a card.

@@ -29,7 +29,14 @@ FIRST_RESEND = 6           # if Riot hasn't started the game by itself this soon
 UI_CHECK_EVERY = 4         # how often we look at what the Riot window is showing
 AUTO_SIGNIN_GIVE_UP = 40   # if Riot's login service never answers, fall back to the Riot window
 # Signing in another way than a Riot password: the button on Riot's sign-in page each choice presses.
-PROVIDERS = {"google": ("Google", r"(?i)google"), "riot": ("the Riot window", "")}
+# Same choices as Riot's own sign-in page; the app presses that button, and you finish in the window or browser
+# that opens. Order here is the order of the buttons in the app.
+PROVIDERS = {"google": ("Google", r"(?i)google"),
+             "apple": ("Apple", r"(?i)apple"),
+             "facebook": ("Facebook", r"(?i)facebook|\bmeta\b"),
+             "xbox": ("Xbox", r"(?i)xbox|microsoft"),
+             "playstation": ("PlayStation", r"(?i)playstation|\bpsn\b"),
+             "riot": ("the Riot window", "")}
 NEW_ACCOUNT = "your new account"
 
 
