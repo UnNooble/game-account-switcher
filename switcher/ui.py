@@ -505,7 +505,7 @@ class App(tk.Tk):
         items = [("Rename", lambda: self.rename(p)),
                  ("Change icon\u2026", lambda: self.icon_sheet(p)),
                  ("Username & password…", lambda: self.edit_login(p)),
-                 ("Sign in again", lambda: self.begin(p["id"], None, True, p["label"])),
+                 ("Sign in again", lambda: self.sign_in_again(p)),
                  ("Add desktop shortcut", lambda: self.shortcut(p))]
         if self.creds.has(p["id"]):
             items.append(("Forget saved password", lambda: (self.creds.delete(p["id"]), self.refresh())))
@@ -593,22 +593,40 @@ class App(tk.Tk):
             return
         sheet = Sheet(self, "Add account")
         sheet.heading("Add an account")
-        sheet.text("Enter the login you use for the Riot client. It's stored encrypted on this PC only. "
-                   "That's all you need to do, once.")
+        sheet.text("Sign in with Google, or another way in Riot's window. Nothing is saved here but the "
+                   "login Riot keeps, so you never need to sign out of your other accounts.")
+        quick = tk.Frame(sheet.body, bg=T.SHEET)
+        quick.pack(fill="x", pady=(T.px(12), 0))
+
+        def other(provider):
+            try:
+                label = self.clean_name(name.get().strip()) if name.get().strip() else None
+            except UserError as e:
+                sheet.show_error(str(e))
+                return
+            sheet.close(("other", label, provider))
+
+        Pill(quick, "Sign in with Google", lambda: other("google"), kind="outline", height=38, padx=18).pack(
+            side="left")
+        Pill(quick, "Apple, Xbox or other", lambda: other("riot"), kind="plain", height=38, padx=16).pack(
+            side="left", padx=(T.px(10), 0))
+        sheet.text("Or let the app sign in with a Riot username and password, stored encrypted on this PC only:",
+                   small=True)
         user = sheet.field("Riot username")
         pw = sheet.field("Password", secret=True)
         name = sheet.field("Name in this app  (optional)")
         sheet.text("The app signs in to Riot for you, keeps you signed in, and starts VALORANT. If Riot asks for a "
-                   "2FA code you can type it here; a captcha, when Riot shows one, is finished in the Riot window. "
-                   "Leave the username and password empty to sign in yourself in the Riot window instead.",
+                   "2FA code you can type it here; a captcha, when Riot shows one, is finished in the Riot window.",
                    small=True)
 
         def validate():
             u, p = user.get().strip(), pw.get()
+            if not u and not p:
+                return ("other", self.clean_name(name.get().strip()) if name.get().strip() else None, "riot")
             if bool(u) != bool(p):
-                raise UserError("Fill in both the username and the password, or leave both empty.")
+                raise UserError("Fill in both the username and the password, or use one of the buttons above.")
             label = self.clean_name(name.get().strip() or u)
-            return ("new", label, (u, p) if p else None)
+            return ("new", label, (u, p))
 
         def use_current():
             try:
@@ -625,8 +643,25 @@ class App(tk.Tk):
         kind, label, login = result
         if kind == "current":
             self.begin(None, label, False, label, save_current=True)
+        elif kind == "other":
+            self.begin(None, label, False, label or "New account", provider=login)
         else:
             self.begin(None, label, False, label, login)
+
+    def sign_in_again(self, p):
+        """With a saved password the app signs in by itself; without one, pick how to sign in in Riot."""
+        if self.guard_busy():
+            return
+        if self.creds.has(p["id"]):
+            return self.begin(p["id"], None, True, p["label"])
+        sheet = Sheet(self, "Sign in again")
+        sheet.heading(f"Sign in to {p['label']} again")
+        sheet.text("Riot's sign-in window opens. Use the same account as before; the app keeps 'Stay signed in' "
+                   "ticked so it can switch to it later.")
+        sheet.buttons("Sign in with Google", lambda: "google", secondary="Other way", secondary_value="riot")
+        choice = sheet.show()
+        if choice in ("google", "riot"):
+            self.begin(p["id"], None, True, p["label"], provider=choice)
 
     def edit_login(self, p):
         if self.guard_busy():
@@ -1088,7 +1123,7 @@ class App(tk.Tk):
             return
         self.begin(p["id"], None, False, p["label"])
 
-    def begin(self, profile_id, new_label, relogin, title, new_login=None, save_current=False):
+    def begin(self, profile_id, new_label, relogin, title, new_login=None, save_current=False, provider=None):
         self.show_dock(title, "Starting…")
         self.add_btn.set_enabled(False)
         self.more_btn.set_enabled(False)
@@ -1096,7 +1131,7 @@ class App(tk.Tk):
         self.replies = queue.Queue()
         self.thread, self.cancel = worker.start(self.store, self.events, self.replies, profile_id=profile_id,
                                                 new_label=new_label, relogin=relogin, new_login=new_login,
-                                                save_current=save_current)
+                                                save_current=save_current, provider=provider)
 
     def stop(self):
         if self.close_menu():

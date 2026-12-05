@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+- Add an account with Google: *Sign in with Google* opens Riot's sign-in window, ticks *Stay signed in* and
+  presses Riot's Google button; you pick your Google account and the app saves that login. *Apple, Xbox or other*
+  opens the same window for any other way. No password is stored for these accounts, and you never have to sign
+  out of the account that was signed in before (the app keeps its saved login and brings it back when you switch).
+- A new account without a name is named after its Riot ID.
+- *Sign in again* on an account without a saved password asks whether to use Google or another way.
+
 ## 3.12.1
 - Fixed: closing the app could show an "invalid command name" error box, because timers still waiting
   (status updates, the update check, animations) fired after the window was gone. They're now canceled first.

@@ -113,6 +113,13 @@ class RiotUI:
             log(f"Riot window: what Windows can see: {json.dumps(reply['debug'])[:1800]}")
         return reply
 
+    def social(self, pattern: str = "", wait: float = 25) -> dict:
+        """On the sign-in page: tick 'Stay signed in', then press the button matching `pattern` (e.g. Google)."""
+        reply = self._run({"cmd": "social", "pattern": pattern, "wait": wait}, timeout=wait + 30)
+        log(f"Riot window: other sign-in /{pattern}/ -> ok={reply.get('ok')} stay={reply.get('stay')} "
+            f"clicked={reply.get('clicked', '')} error={reply.get('error', '')}" + self._shape(reply))
+        return reply
+
     def click(self, pattern: str, wait: float = 4) -> dict:
         reply = self._run({"cmd": "click", "pattern": pattern, "wait": wait}, timeout=wait + 30)
         log(f"Riot window: click /{pattern}/ -> ok={reply.get('ok')} clicked={reply.get('clicked', '')} "

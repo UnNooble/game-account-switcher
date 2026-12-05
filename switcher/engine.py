@@ -28,6 +28,10 @@ RESEND_LAUNCH_EVERY = 20
 FIRST_RESEND = 6           # if Riot hasn't started the game by itself this soon after sign-in, ask it to
 UI_CHECK_EVERY = 4         # how often we look at what the Riot window is showing
 AUTO_SIGNIN_GIVE_UP = 40   # if Riot's login service never answers, fall back to the Riot window
+# Signing in another way than a Riot password: the button on Riot's sign-in page each choice presses.
+PROVIDERS = {"google": ("Google", r"(?i)google"), "riot": ("the Riot window", "")}
+NEW_ACCOUNT = "your new account"
+
 
 
 class Engine:
@@ -70,10 +74,11 @@ class Engine:
             except UserError:
                 log("outgoing login had no token; kept the previous save")
 
-    def wait_for_login(self, expected, label, fresh, login=None):
+    def wait_for_login(self, expected, label, fresh, login=None, provider=None):
         """Wait until Riot reports a signed-in account. Returns (id, riot_id, needed_new_login).
 
         login = (username, password) lets the app sign in by itself when there's no valid saved login.
+        provider = "google" (or "riot": any way, in the Riot window) when you sign in yourself without a password.
         """
         start = self.clock()
         warned, nudged = fresh, fresh
@@ -82,6 +87,8 @@ class Engine:
         if fresh and not login:
             self.step(1, f"Sign in to {label} in the Riot window and tick 'Stay signed in'. "
                          "Do any 2FA / email code there too. Waiting…")
+            if provider:
+                self.open_other_sign_in(provider, label)
         elif fresh:
             self.step(1, f"Signing in to {label}…")
         while self.clock() - start < LOGIN_WAIT:
@@ -136,6 +143,24 @@ class Engine:
                              "this automatic).")
             self.sleep(1)
         raise UserError("Timed out waiting for the Riot login. Nothing was saved. Try again when ready.")
+
+    def open_other_sign_in(self, provider, label):
+        """Riot's sign-in page is open: tick 'Stay signed in' (so the app can switch to it later) and press the
+        provider's button. Anything that goes wrong just leaves it to you in the Riot window."""
+        name, pattern = PROVIDERS.get(provider, PROVIDERS["riot"])
+        ui = getattr(self.riot, "ui", None)
+        reply = ui.social(pattern) if ui is not None else {"ok": False}
+        self.check()
+        if pattern and reply.get("ok"):
+            self.step(1, f"{name} sign-in is open. Pick your {name} account there and finish signing in. Waiting…")
+        elif pattern:
+            self.step(1, f"Click {name} in the Riot window to sign in to {label}, with 'Stay signed in' ticked. "
+                         "Waiting…")
+        else:
+            self.step(1, "Sign in in the Riot window any way you like (Riot ID, Google, Apple, Xbox…). "
+                         "Keep 'Stay signed in' ticked so the app can switch to it later. Waiting…")
+        if reply.get("ok") and not reply.get("stay"):
+            log("could not tick 'Stay signed in' before the other sign-in")
 
     def fill_riot_window(self, login, label):
         """Type the login into Riot's own sign-in window (UI Automation, no simulated input). True if submitted."""
@@ -432,10 +457,12 @@ class Engine:
         return pid
 
     # ---------- entry point ----------
-    def run(self, profile_id=None, new_label=None, relogin=False, new_login=None):
+    def run(self, profile_id=None, new_label=None, relogin=False, new_login=None, provider=None):
         """Switch to profile_id, or add a new account called new_label. Returns the profile id.
 
         new_login = (username, password) to sign a new account in automatically and remember it.
+        provider = "google" / "riot": sign in yourself in Riot's window (Google, Apple, Xbox…); nothing to type here.
+        A new account without a name is named after its Riot ID.
         """
         self.check()
         if profile_id:
@@ -444,7 +471,7 @@ class Engine:
                 raise UserError("That account no longer exists.")
             label = profile["label"]
         else:
-            label = new_label
+            label = new_label or NEW_ACCOUNT
         log(f"=== {'add' if not profile_id else ('sign in again' if relogin else 'switch')}: {label}")
 
         self.step(0, "Checking Riot Client…")
@@ -477,8 +504,14 @@ class Engine:
         self.riot.open(self.deceive_for(profile_id))
 
         login = new_login or (self.creds.load(profile_id) if profile_id else None)
-        account, riot_id, manual = self.wait_for_login(expected, label, fresh, login)
+        account, riot_id, manual = self.wait_for_login(expected, label, fresh, login, None if login else provider)
         self.check()
+        if not profile_id and label == NEW_ACCOUNT:
+            from .store import clean_label
+            try:
+                label = clean_label((riot_id or "").split("#")[0]) if riot_id else "New account"
+            except UserError:
+                label = "New account"
 
         if not profile_id:
             other = self.vault.find(account, self.profile_ids())

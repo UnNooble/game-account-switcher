@@ -241,6 +241,24 @@ try {
             $pressed = Press $hit
             Emit @{ ok = $pressed; clicked = [string]$hit.Current.Name }
         }
+        'social' {
+            # The sign-in page, for signing in another way (Google, Apple, Xbox...): tick "Stay signed in" so the
+            # login is remembered, then press the button matching the pattern (none: the user picks there).
+            $m = Wait-Model $wait $true
+            if (-not $m) { Emit @{ ok = $false; found = [bool](Find-RiotWindow); error = 'no sign-in page found' }; exit 0 }
+            $cb = $m.checks | Where-Object { ([string]$_.Current.Name) -like '*stay*' } | Select-Object -First 1
+            if (-not $cb) { $cb = $m.checks | Select-Object -First 1 }
+            $stay = $false
+            if ($cb) { $stay = Tick $cb $true }
+            if (-not $req.pattern) { Emit @{ ok = $true; stay = $stay; clicked = '' }; exit 0 }
+            $hit = $null
+            foreach ($el in @($m.buttons) + @($m.links)) {
+                if (([string]$el.Current.Name) -match [string]$req.pattern) { $hit = $el; break }
+            }
+            if (-not $hit) { $d = Describe $m; $d.ok = $false; $d.stay = $stay; $d.error = 'no matching sign-in button'; Emit $d; exit 0 }
+            $pressed = Press $hit
+            Emit @{ ok = $pressed; stay = $stay; clicked = [string]$hit.Current.Name }
+        }
         'debug' { $d = Debug-Windows; $d.ok = $true; Emit $d }
         default { Emit @{ ok = $false; error = 'unknown command' } }
     }

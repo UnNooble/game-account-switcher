@@ -785,3 +785,42 @@ def test_tracker_app_detection_looks_for_its_folder(tmp_path, monkeypatch):
     assert tracker_app_installed() is False
     (tmp_path / "Overwolf" / "Extensions" / TRACKER_APP_ID).mkdir(parents=True)
     assert tracker_app_installed() is True
+
+
+# ---- signing in another way (Google, Apple, Xbox…): nothing typed in the app, no password saved ----
+
+class SocialUI(FakeUI):
+    def __init__(self, riot, ok=True):
+        super().__init__(riot, [FORM])
+        self.social_calls, self.ok = [], ok
+
+    def social(self, pattern="", wait=25):
+        self.social_calls.append(pattern)
+        self.riot.typing, self.riot.typing_delay = A, self.riot._ticks + 1   # the user finishes in Riot's window
+        return {"ok": self.ok, "stay": True, "clicked": "Google" if pattern and self.ok else ""}
+
+
+def test_google_sign_in_saves_the_account_named_after_its_riot_id(env):
+    env.riot.ui = ui = SocialUI(env.riot)
+    pid = env.engine.run(provider="google")
+    assert ui.social_calls == [r"(?i)google"] and ui.filled == []
+    profile = env.store.get(pid)
+    assert profile["label"] == "Alpha" and profile["riot_id"] == "Alpha#NA1"
+    assert env.vault.identity(pid) == A and env.riot.valorant
+    assert env.creds.load(pid) is None                       # no password stored
+
+
+def test_other_sign_in_keeps_a_given_name_and_still_works_if_the_button_is_missing(env):
+    env.riot.ui = ui = SocialUI(env.riot, ok=False)
+    pid = env.engine.run(new_label="Smurf", provider="riot")
+    assert ui.social_calls == [""] and env.store.get(pid)["label"] == "Smurf"
+    assert env.vault.identity(pid) == A
+
+
+def test_sign_in_again_with_google_refreshes_the_same_account(env):
+    env.riot.ui = SocialUI(env.riot)
+    pid = env.engine.run(provider="google")
+    env.riot.close()
+    env.riot.typing = None
+    again = env.engine.run(pid, relogin=True, provider="google")
+    assert again == pid and len(env.store.read()["profiles"]) == 1

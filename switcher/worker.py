@@ -36,7 +36,8 @@ def run(store, job, events, replies, cancel):
         if job.get("save_current"):
             engine.save_current(job["new_label"])
         else:
-            engine.run(job.get("profile_id"), job.get("new_label"), job.get("relogin", False), job.get("new_login"))
+            engine.run(job.get("profile_id"), job.get("new_label"), job.get("relogin", False), job.get("new_login"),
+                       job.get("provider"))
         events.put(("done", None))
     except Cancelled as e:
         events.put(("cancelled", str(e) or "Stopped. Click any account to continue."))
