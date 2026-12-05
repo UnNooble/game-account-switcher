@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 3.13.0
 - Add an account the way you sign in to Riot: buttons for Google, Apple, Facebook, Xbox, PlayStation and Other,
   like Riot's own sign-in page. The app opens Riot's sign-in window, ticks *Stay signed in* and presses that
   button; you finish in the window or browser that opens, and the app saves the login and starts the game. No password is stored for these accounts, and you never have to sign

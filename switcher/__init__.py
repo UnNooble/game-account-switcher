@@ -1,7 +1,7 @@
 import sys
 from pathlib import Path
 
-VERSION = "3.12.1"
+VERSION = "3.13.0"
 APP_NAME = "Game Account Switcher"
 
 
