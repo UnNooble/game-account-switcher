@@ -10,13 +10,15 @@ permissions:
 jobs:
   windows:
     runs-on: windows-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - run: pip install -r requirements.txt pyinstaller==6.16.0 pytest
-      - run: python -m pytest -q
+      - run: python -m pytest -v -o faulthandler_timeout=90   # a stuck test prints where it's stuck
+        timeout-minutes: 10
       - run: pyinstaller --noconfirm --clean --windowed --onedir --hidden-import PIL.ImageTk --hidden-import pystray._win32 --name ValorantSwitcher --icon assets\icon.ico --add-data "assets;assets" main.py
       - name: Make installer
         shell: pwsh
