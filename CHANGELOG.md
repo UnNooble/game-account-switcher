@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 3.15.0
 - New **Settings** page (··· → Settings): every setting is one row with a short name and a drop-down, so one
   click picks the value: Hide windows, OBS, Close button, Animations, Update check. The setup screens (Riot Client
   location, Appear offline, Stats overlay) and the log file are in its Setup list.
