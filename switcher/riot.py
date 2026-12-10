@@ -44,7 +44,7 @@ def valid_deceive(path) -> Path:
     exe = Path(str(path)).resolve()
     if not (exe.name.lower().startswith("deceive") and exe.suffix.lower() == ".exe" and exe.is_file()):
         raise UserError("Appear offline needs Deceive.exe, but it wasn't found where it was last set. "
-                        "Choose it again in ··· → Appear offline setup.")
+                        "Choose it again in ··· → Settings → Appear offline.")
     return exe
 
 
@@ -75,7 +75,7 @@ def valid_tracker(path) -> Path:
     exe = Path(str(path)).resolve()
     if not (exe.name.lower().startswith("overwolf") and exe.suffix.lower() == ".exe" and exe.is_file()):
         raise UserError("The stats overlay needs Overwolf, but it wasn't found where it was last set. "
-                        "Choose it again in ··· → Stats overlay setup.")
+                        "Choose it again in ··· → Settings → Stats overlay.")
     return exe
 
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+- New **Settings** page (··· → Settings): every setting is one row with a short name and a drop-down, so one
+  click picks the value: Hide windows, OBS, Close button, Animations, Update check. The setup screens (Riot Client
+  location, Appear offline, Stats overlay) and the log file are in its Setup list.
+- The ··· menu is down to five actions: Settings, Check logins, Back up, Restore, Check for updates.
+
 ## 3.14.0
 - **OBS when the game starts** (··· menu): *Nothing* (default), *Open it* or *Record*. Once VALORANT is running:
   - *Open it* starts OBS on screen, not recording (an open OBS is left as it is).

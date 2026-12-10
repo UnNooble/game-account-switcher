@@ -112,14 +112,14 @@ class App(tk.Tk):
         if menu is not None and not menu.contains(event.widget):
             menu.dismiss()
 
-    def show_menu(self, anchor, items, width=240):
+    def show_menu(self, anchor, items, width=240, parent=None):
         """Open a menu under `anchor`. Clicking the same button again closes it instead of reopening."""
         last_anchor, closed_at = self.menu_closed_at
         if last_anchor is anchor and time.monotonic() - closed_at < 0.35:
             self.menu_closed_at = (None, 0.0)
             return
         self.close_menu()
-        PopupMenu(self, anchor, items, width=width)
+        PopupMenu(self, anchor, items, width=width, parent=parent)
 
     def _wheel(self, event):
         try:
@@ -521,28 +521,106 @@ class App(tk.Tk):
         if self.guard_busy():
             return
         self.show_menu(self.more_btn, [
+            ("Settings", self.settings_page),
             ("Check logins", self.check_status),
             None,
-            ("Back up accounts…", self.backup),
-            ("Restore from backup…", self.restore),
-            None,
-            ("Riot Client location…", self.settings),
-            ("Appear offline setup…", self.deceive_setup),
-            ("Stats overlay setup…", self.tracker_setup),
-            ("Open log file", self.open_log),
-            ("Animations: On" if widgets.MOTION else "Animations: Off", self.toggle_animations),
-            ("After the game starts: Tidy up" if self.store.read()["settings"]["tidy_after_launch"]
-             else "After the game starts: Leave windows", self.toggle_tidy),
-            ({"off": "OBS when the game starts: Nothing", "open": "OBS when the game starts: Open it",
-              "record": "OBS when the game starts: Record"}[self.store.read()["settings"].get("obs_mode", "off")],
-             self.cycle_obs),
-            ({"ask": "Close button: Ask", "tray": "Close button: Minimize to tray",
-              "quit": "Close button: Quit"}[self.store.read()["settings"]["close_action"]], self.cycle_close_action),
+            ("Back up", self.backup),
+            ("Restore", self.restore),
             None,
             ("Check for updates", self.check_updates_now),
-            (("Automatic update check: On" if self.update_settings.read()["auto"]
-              else "Automatic update check: Off"), self.toggle_auto_update),
-        ], width=270)
+        ], width=210)
+
+    # ---------- settings page ----------
+    def setting_choices(self):
+        """Every setting: (section, name, {value: label}, current value, setter). Short words, one click each."""
+        s = self.store.read()["settings"]
+        return [
+            ("GAME START", "Hide windows", {True: "On", False: "Off"}, s["tidy_after_launch"],
+             self.store.set_tidy_after_launch),
+            ("GAME START", "OBS", {"off": "Off", "open": "Open", "record": "Record"}, s.get("obs_mode", "off"),
+             self.set_obs),
+            ("APP", "Close button", {"ask": "Ask", "tray": "Tray", "quit": "Quit"}, s["close_action"],
+             self.store.set_close_action),
+            ("APP", "Animations", {True: "On", False: "Off"}, widgets.MOTION, self.set_animations),
+            ("APP", "Update check", {True: "Auto", False: "Manual"}, self.update_settings.read()["auto"],
+             lambda v: self.update_settings.write(auto=bool(v))),
+        ]
+
+    def setting_hints(self):
+        return {"Hide windows": "Riot, Tracker and this app go to the tray",
+                "OBS": "Open it, or record, when the game runs",
+                "Close button": "What the X does",
+                "Animations": "Motion in the app",
+                "Update check": "Look for new versions on start"}
+
+    def settings_page(self):
+        """Layer 2: settings in short rows, each a drop-down. Layer 3 (Setup) opens the bigger setup sheets."""
+        sheet = Sheet(self, "Settings", width=480)
+        sheet.heading("Settings")
+        hints = self.setting_hints()
+        section = None
+        for group, name, options, current, setter in self.setting_choices():
+            if group != section:
+                section = group
+                self._section_label(sheet, group, first=group == "GAME START")
+            self._choice_row(sheet, name, hints.get(name, ""), options, current, setter)
+        self._section_label(sheet, "SETUP")
+        for label, action in (("Riot Client location", self.settings), ("Appear offline", self.deceive_setup),
+                              ("Stats overlay", self.tracker_setup), ("Log file", self.open_log)):
+            self._link_row(sheet, label, lambda a=action: (sheet.close(), self.after(10, a)))
+        sheet.buttons("Done", secondary=None)
+        sheet.show()
+
+    def _section_label(self, sheet, text, first=False):
+        tk.Label(sheet.body, text="  ".join(text), font=T.font(8, True), fg=T.FAINT, bg=T.SHEET, anchor="w").pack(
+            anchor="w", pady=(T.px(10 if first else 18), T.px(4)))
+
+    def _link_row(self, sheet, label, command):
+        """A row that opens the next layer: name on the left, an arrow on the right; the whole row is the button."""
+        row = tk.Frame(sheet.body, bg=T.SHEET, cursor="hand2")
+        row.pack(fill="x", pady=T.px(3))
+        name = tk.Label(row, text=label, font=T.font(11, display=True), fg=T.FG, bg=T.SHEET, anchor="w",
+                        cursor="hand2")
+        name.pack(side="left")
+        arrow = tk.Label(row, text="\u203a", font=T.font(14), fg=T.MUTED, bg=T.SHEET, cursor="hand2")
+        arrow.pack(side="right", padx=(0, T.px(12)))
+        for w in (row, name, arrow):
+            w.bind("<Enter>", lambda e: (name.configure(fg=T.RED), arrow.configure(fg=T.RED)))
+            w.bind("<Leave>", lambda e: (name.configure(fg=T.FG), arrow.configure(fg=T.MUTED)))
+            w.bind("<Button-1>", lambda e: command())
+        return row
+
+    def _choice_row(self, sheet, name, hint, options, current, setter):
+        row = tk.Frame(sheet.body, bg=T.SHEET)
+        row.pack(fill="x", pady=T.px(5))
+        pick_width = 104
+        words = tk.Frame(row, bg=T.SHEET)
+        words.pack(side="left", fill="x", expand=True)
+        wrap = sheet._wrap - T.px(pick_width + 16)        # a long note wraps instead of pushing the drop-down
+        tk.Label(words, text=name, font=T.font(11, display=True), fg=T.FG, bg=T.SHEET, anchor="w").pack(anchor="w")
+        if hint:
+            tk.Label(words, text=hint, font=T.font(9), fg=T.MUTED, bg=T.SHEET, anchor="w", justify="left",
+                     wraplength=wrap).pack(anchor="w")
+        state = {"value": current}
+        pick = Pill(row, options.get(current, "?") + "  \u25be", None, kind="plain", height=34, width=pick_width,
+                    padx=14, align="w")
+        pick.pack(side="right")
+
+        def choose(value):
+            result = setter(value)
+            state["value"] = value if result is None else result
+            pick.set_text(options.get(state["value"], "?") + "  \u25be")
+
+        def open_list():
+            self.show_menu(pick, [(("\u2713  " if v == state["value"] else "     ") + label,
+                                   lambda v=v: choose(v)) for v, label in options.items()],
+                           width=pick_width + 30, parent=sheet)
+        pick.command = open_list
+        return pick
+
+    def set_animations(self, on):
+        widgets.MOTION = bool(on)
+        self.store.set_animations(widgets.MOTION)
 
     # ---------- small dialogs ----------
     def busy(self):
@@ -1306,7 +1384,7 @@ class App(tk.Tk):
         sheet.text("The app can wait next to the clock, so you can switch accounts from there with a "
                    "right-click. Quit closes it completely.")
         remember = tk.BooleanVar(value=False)
-        sheet.check("Don't ask again (you can change it in \u00b7\u00b7\u00b7 \u2192 Close button)", remember)
+        sheet.check("Don't ask again (you can change it in \u00b7\u00b7\u00b7 \u2192 Settings)", remember)
         sheet.buttons("Minimize to tray", lambda: "tray", secondary="Quit", secondary_value="quit")
         choice = sheet.show()
         if choice in ("tray", "quit") and remember.get():
@@ -1316,18 +1394,17 @@ class App(tk.Tk):
     def toggle_tidy(self):
         self.store.set_tidy_after_launch(not self.store.read()["settings"]["tidy_after_launch"])
 
-    def cycle_obs(self):
-        """OBS when the game starts: Nothing -> Open it -> Record -> Nothing. Says what OBS still needs, if anything."""
+    def set_obs(self, mode):
+        """OBS when the game starts: off / open / record. Says what OBS still needs, if anything. Returns the
+        mode that was saved (off when OBS isn't installed)."""
         from . import obs
-        order = list(obs.MODES)
-        mode = order[(order.index(self.store.read()["settings"].get("obs_mode", "off")) + 1) % len(order)]
         if mode != "off" and not obs.find_obs():
             self.store.set_obs_mode("off")
             self.notice("OBS not found", "Install OBS Studio (free, from obsproject.com), then try again.")
-            return
+            return "off"
         self.store.set_obs_mode(mode)
         if mode != "record":
-            return
+            return mode
         needs = []
         if not obs.remote_settings().get("server_enabled"):
             needs.append("To start recording in an OBS that's already open: " + obs.ENABLE_REMOTE)
@@ -1337,6 +1414,7 @@ class App(tk.Tk):
         if needs:
             self.notice("OBS: Record", "When VALORANT starts, OBS records with your own settings. If OBS isn't "
                         "open, the app opens it in the tray, recording.\n\n" + "\n\n".join(needs))
+        return mode
 
     def obs_after_launch(self, attempt=0):
         """OBS when the game starts: wait (up to 3 minutes) for the game to be running, then open OBS or make it
@@ -1388,11 +1466,6 @@ class App(tk.Tk):
             system.close_windows(skip=closed)
         if attempt < 12:
             self.after(5000, lambda: self.tidy_after_launch(attempt + 1, hidden, closed))
-
-    def cycle_close_action(self):
-        order = ["ask", "tray", "quit"]
-        current = self.store.read()["settings"]["close_action"]
-        self.store.set_close_action(order[(order.index(current) + 1) % 3])
 
     def hide_to_tray(self):
         self.close_menu()

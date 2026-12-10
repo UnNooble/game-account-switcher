@@ -92,7 +92,7 @@ def minimizes_to_tray(appdata=None) -> bool:
 
 def missing_obs():
     return UserError("OBS is set to start with the game, but it wasn't found. Install OBS Studio from "
-                     "obsproject.com, or switch it off in \u00b7\u00b7\u00b7 \u2192 OBS when the game starts.")
+                     "obsproject.com, or switch it off in \u00b7\u00b7\u00b7 \u2192 Settings \u2192 OBS.")
 
 
 def open_obs(exe=None, running=None, popen=subprocess.Popen) -> str:

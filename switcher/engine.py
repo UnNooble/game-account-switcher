@@ -356,7 +356,7 @@ class Engine:
         path = settings.get("deceive_path", "") or discover_deceive()
         if not path:
             raise UserError("Appear offline is on, but Deceive wasn't found. "
-                            "Use ··· → Appear offline setup to download it, or switch Appear offline off.")
+                            "Use ··· → Settings → Appear offline to download it, or switch Appear offline off.")
         return path
 
     def start_tracker(self) -> None:
@@ -369,11 +369,11 @@ class Engine:
             path = settings.get("tracker_path", "") or discover_tracker()
             if not path:
                 raise UserError("The stats overlay is on, but Overwolf wasn't found. "
-                                "Use ··· → Stats overlay setup to install it.")
+                                "Use ··· → Settings → Stats overlay to install it.")
             from .riot import tracker_app_installed
             if not tracker_app_installed():
                 raise UserError("The stats overlay is on, but the Tracker app isn't installed in Overwolf. "
-                                "Use ··· → Stats overlay setup to install it.")
+                                "Use ··· → Settings → Stats overlay to install it.")
             self.riot.start_tracker(path)
         except UserError as exc:
             self.notify("warning", str(exc))

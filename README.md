@@ -45,7 +45,7 @@ A small Windows app for people with more than one Riot account.
   does it, so they wait next to the clock instead of the taskbar. Opening the app again brings its window back.
 - **Icons, search, order.** Give each account an emblem, a color or your own picture, search by nickname,
   Riot ID or username, drag cards into any order, and see when you last played each one.
-- **Update notice.** A banner appears when a newer release is on GitHub (checked each time the app opens; can be turned off in ···).
+- **Update notice.** A banner appears when a newer release is on GitHub (checked each time the app opens; can be turned off in ··· → Settings).
 - **Per-account desktop shortcuts** that switch and launch in one double-click.
 - **Crash-safe.** File swaps are journaled and restored automatically after a crash or power loss.
 
@@ -64,7 +64,9 @@ Uninstall from **Settings → Apps**. The uninstaller asks whether to also delet
    A display name is optional; without one the account is named after its Riot ID.
 2. The app signs in, saves the login and starts the game. Complete a captcha yourself if Riot shows one.
 3. Repeat for each account. Afterwards click **Play** on a card.
-4. Top-right **···**: Check logins, Back up accounts, Restore from backup, Riot Client location, Appear offline setup, Open log file, Check for updates.
+4. Top-right **···**: Settings, Check logins, Back up, Restore, Check for updates.
+   **Settings** has one drop-down per setting (Hide windows, OBS, Close button, Animations, Update check) and a
+   Setup list (Riot Client location, Appear offline, Stats overlay, Log file).
 5. A card's **···**: Rename, Username & password, Sign in again, Add desktop shortcut, Forget saved password, Move up/down, Remove account.
 
 Rules of thumb:
@@ -111,7 +113,7 @@ to bypass captchas or 2FA.
 
 ## Troubleshooting
 
-1. **···** → **Open log file** and read the last lines.
+1. **···** → **Settings** → **Log file** and read the last lines.
 2. `login file ... token=no` after signing in → *Stay signed in* wasn't ticked. Use the card's ··· → *Sign in again*.
 3. Couldn't fill in the Riot window → the log lists the windows Windows can see; open an issue with it.
 4. `local API GET /rso-auth/v1/authorization -> 404` and no "signed-in account detected" → Riot changed its
@@ -189,7 +191,7 @@ installer with `signtool` in the build.
 ## Privacy
 
 No analytics, tracking or accounts. Saved logins and settings stay on your PC. The only network requests this app
-makes itself are the optional once-a-day update check to GitHub (turn it off in ··· → Automatic update check).
+makes itself are the optional once-a-day update check to GitHub (turn it off in ··· → Settings → Update check).
 Signing in is done by Riot's own client. Details: [TERMS.txt](TERMS.txt), section 3.
 
 ## Legal

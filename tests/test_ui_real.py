@@ -263,17 +263,37 @@ def test_obs_waits_for_the_game_then_runs_the_chosen_mode(app, monkeypatch):
     assert calls == ["open"]
 
 
-def test_obs_menu_cycles_nothing_open_record(app, monkeypatch):
+def test_obs_setting_saves_the_choice_or_off_without_obs(app, monkeypatch):
     from switcher import obs
     window, store = app
     monkeypatch.setattr(obs, "find_obs", lambda: "obs64.exe")
     monkeypatch.setattr(obs, "remote_settings", lambda: {"server_enabled": True})
     monkeypatch.setattr(obs, "minimizes_to_tray", lambda: True)    # nothing to set up: no message box
-    seen = []
-    for _ in range(3):
-        window.cycle_obs()
-        seen.append(store.read()["settings"]["obs_mode"])
-    assert seen == ["open", "record", "off"]
+    for mode in ("open", "record", "off"):
+        assert window.set_obs(mode) == mode
+        assert store.read()["settings"]["obs_mode"] == mode
+    monkeypatch.setattr(obs, "find_obs", lambda: None)
+    monkeypatch.setattr(window, "notice", lambda *a, **k: None)
+    assert window.set_obs("record") == "off"
+
+
+def test_settings_page_rows_are_drop_downs_that_save(app, monkeypatch):
+    from switcher.widgets import Sheet
+    window, store = app
+    names = [c[1] for c in window.setting_choices()]
+    assert names == ["Hide windows", "OBS", "Close button", "Animations", "Update check"]
+    sheet = Sheet(window, "Settings")
+    choice = {c[1]: c for c in window.setting_choices()}["Close button"]
+    pick = window._choice_row(sheet, "Close button", "", choice[2], choice[3], choice[4])
+    menus = []
+    monkeypatch.setattr(window, "show_menu", lambda anchor, items, width=240, parent=None: menus.append(items))
+    pick.command()                                        # one click opens the list of choices
+    labels = [label.strip() for label, _cb in menus[0]]
+    assert labels == ["✓  Ask".strip(), "Tray", "Quit"]
+    menus[0][1][1]()                                      # pick "Tray"
+    assert store.read()["settings"]["close_action"] == "tray"
+    assert pick._label.startswith("Tray")
+    sheet.destroy()
 
 
 def _pointer(card, y):

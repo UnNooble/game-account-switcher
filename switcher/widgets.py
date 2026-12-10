@@ -5,7 +5,7 @@ Pillow; without Pillow they fall back to plain canvas polygons, so the app still
 
 Motion: buttons fade between colors, shrink a little and flash where you click; cards fade on hover and sweep
 in once when the window opens; the progress bar has a moving shine while working; dialogs and menus fade in.
-All of it can be turned off in the app (··· > Animations). The app has its own switch instead of
+All of it can be turned off in the app (··· > Settings > Animations). The app has its own switch instead of
 following Windows' "Animation effects", which many gamers turn off for performance, not by choice.
 """
 from __future__ import annotations
@@ -23,7 +23,7 @@ except Exception:  # pragma: no cover - Pillow is a bundled dependency
     HAVE_PIL = False
 
 
-MOTION = True   # the app sets this from its own "Animations" setting (··· menu); on by default
+MOTION = True   # the app sets this from its own "Animations" setting (··· > Settings); on by default
 
 
 def animate(widget, name, duration_ms, step, done=None):
@@ -855,8 +855,8 @@ class PopupMenu(tk.Toplevel):
     """Cut-corner menu that opens under a button. items: (label, callback[, 'danger']) or None for a divider."""
     KEY = "#010203"  # this color is made see-through so the cut corners are truly cut
 
-    def __init__(self, app, anchor, items, width=240):
-        super().__init__(app)
+    def __init__(self, app, anchor, items, width=240, parent=None):
+        super().__init__(parent or app)
         self.withdraw()
         self.app = app
         self.overrideredirect(True)
