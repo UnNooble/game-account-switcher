@@ -133,9 +133,46 @@ def test_remote_settings_read_from_obs_folder(tmp_path):
     assert obs.remote_settings(tmp_path / "nowhere") == {}
 
 
-def test_setting_defaults_off_and_toggles(tmp_path):
+def test_setting_defaults_off(tmp_path):
     from switcher.store import Store
     store = Store(tmp_path)
-    assert store.read()["settings"]["obs_record"] is False
-    store.set_obs_record(True)
-    assert store.read()["settings"]["obs_record"] is True
+    assert store.read()["settings"]["obs_mode"] == "off"
+    store.set_obs_mode("open")
+    assert store.read()["settings"]["obs_mode"] == "open"
+    store.set_obs_mode("bogus")
+    assert store.read()["settings"]["obs_mode"] == "off"
+
+
+def test_open_mode_starts_obs_on_screen_without_recording(tmp_path):
+    exe = tmp_path / "obs64.exe"
+    exe.write_bytes(b"")
+    calls = []
+    assert obs.open_obs(exe=exe, running=False, popen=lambda a, cwd: calls.append(a)) == "opened"
+    assert calls == [[str(exe), "--disable-shutdown-check"]]          # no --startrecording, no tray
+    assert obs.open_obs(exe=exe, running=True, popen=lambda a, cwd: calls.append(a)) == "already"
+    assert len(calls) == 1                                             # an open OBS is left as it is
+
+
+def test_record_mode_minimizes_an_open_obs():
+    fake = FakeOBS()
+    pressed = []
+    assert obs.record(minimize=pressed.append, running=True, settings=settings(fake.port)) == "started"
+    assert pressed == [{"obs64.exe"}]
+
+
+def test_record_mode_opening_obs_does_not_minimize(tmp_path):
+    exe = tmp_path / "obs64.exe"
+    exe.write_bytes(b"")
+    pressed = []
+    assert obs.record(minimize=pressed.append, exe=exe, running=False, popen=lambda a, cwd: None) == "opened"
+    assert pressed == []                                               # it already starts in the tray
+
+
+def test_tray_setting_read_from_obs_ini(tmp_path):
+    folder = tmp_path / "obs-studio"
+    folder.mkdir()
+    assert obs.minimizes_to_tray(tmp_path) is False
+    (folder / "global.ini").write_text("[BasicWindow]\nSysTrayMinimizeToTray=true\n", encoding="utf-8")
+    assert obs.minimizes_to_tray(tmp_path) is True
+    (folder / "user.ini").write_text(chr(0xFEFF) + "[BasicWindow]\nSysTrayMinimizeToTray=false\n", encoding="utf-8")
+    assert obs.minimizes_to_tray(tmp_path) is False                    # OBS 31+: user.ini wins

@@ -1,12 +1,13 @@
 # Changelog
 
 ## Unreleased
-- **Record with OBS** (··· menu, off by default): once VALORANT is running, OBS starts recording with your own
-  OBS settings. If OBS is closed, the app opens it in the tray, recording. If it's already open, the app asks it
-  to record through OBS's remote control (Tools → WebSocket Server Settings → Enable, once). You stop the
-  recording in OBS yourself.
-  If Windows has reserved OBS's port (4455 is often taken by Hyper-V, WSL or Docker), the app says to
-  switch OBS to port 4444.
+- **OBS when the game starts** (··· menu): *Nothing* (default), *Open it* or *Record*. Once VALORANT is running:
+  - *Open it* starts OBS on screen, not recording (an open OBS is left as it is).
+  - *Record* makes OBS record with your own OBS settings. A closed OBS is opened in the tray, recording. An open
+    OBS is asked to record through its remote control (Tools → WebSocket Server Settings → Enable, once), then
+    minimized: to the tray if OBS's "Always minimize to system tray" setting is on, otherwise to the taskbar.
+  - You stop the recording in OBS yourself. If Windows has reserved OBS's port (4455 is often taken by Hyper-V,
+    WSL or Docker), the app says to switch OBS to port 4444.
 
 ## 3.13.0
 - Add an account the way you sign in to Riot: buttons for Google, Apple, Facebook, Xbox, PlayStation and Other,

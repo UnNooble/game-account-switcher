@@ -46,10 +46,11 @@ def empty() -> dict:
     return {"version": SCHEMA, "profiles": [], "active": None, "settings": {"riot_path": "", "deceive_path": "", "appear_offline": False,
                                                                        "tracker_path": "", "stats_overlay": False,
                                                                        "animations": True, "close_action": "ask",
-                                                                       "tidy_after_launch": True, "obs_record": False}}
+                                                                       "tidy_after_launch": True, "obs_mode": "off"}}
 
 
 CLOSE_ACTIONS = ("ask", "tray", "quit")
+OBS_MODES = ("off", "open", "record")   # what OBS does when the game starts (see obs.py)
 ICON_RE = re.compile(r"^(letter|custom|glyph:[a-z]{1,20})$")
 COLOR_RE = re.compile(r"^#[0-9a-f]{6}$")
 
@@ -108,7 +109,8 @@ class Store:
         data["settings"]["stats_overlay"] = bool(raw.get("settings", {}).get("stats_overlay", False))
         data["settings"]["animations"] = bool(raw.get("settings", {}).get("animations", True))
         data["settings"]["tidy_after_launch"] = bool(raw.get("settings", {}).get("tidy_after_launch", True))
-        data["settings"]["obs_record"] = bool(raw.get("settings", {}).get("obs_record", False))
+        mode = raw.get("settings", {}).get("obs_mode", "off")
+        data["settings"]["obs_mode"] = mode if mode in OBS_MODES else "off"
         close = raw.get("settings", {}).get("close_action", "ask")
         data["settings"]["close_action"] = close if close in CLOSE_ACTIONS else "ask"
         return data
@@ -188,10 +190,10 @@ class Store:
             data["settings"]["tidy_after_launch"] = bool(value)
             self.write(data)
 
-    def set_obs_record(self, value: bool) -> None:
+    def set_obs_mode(self, value: str) -> None:
         with self.lock:
             data = self.read()
-            data["settings"]["obs_record"] = bool(value)
+            data["settings"]["obs_mode"] = value if value in OBS_MODES else "off"
             self.write(data)
 
     def set_close_action(self, value: str) -> None:

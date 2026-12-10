@@ -229,28 +229,51 @@ def test_tidy_waits_for_the_game_and_can_be_turned_off(app, monkeypatch):
     assert calls == [] and store.read()["settings"]["tidy_after_launch"] is False
 
 
-def test_record_with_obs_waits_for_the_game_then_records(app, monkeypatch):
+def test_obs_waits_for_the_game_then_runs_the_chosen_mode(app, monkeypatch):
     import time
     from switcher import system, obs
     window, store = app
     calls = []
-    monkeypatch.setattr(obs, "start_recording", lambda: calls.append(1) or "started")
+    monkeypatch.setattr(obs, "record", lambda: calls.append("record") or "started")
+    monkeypatch.setattr(obs, "open_obs", lambda: calls.append("open") or "opened")
     monkeypatch.setattr(system, "game_running", lambda: True)
-    window.record_after_launch()                          # switched off (the default): nothing happens
+
+    def settle():
+        for _ in range(20):
+            if calls:
+                return
+            time.sleep(0.05)
+
+    window.obs_after_launch()                             # "Nothing" (the default)
     time.sleep(0.2)
     assert calls == []
-    store.set_obs_record(True)
+    store.set_obs_mode("record")
     monkeypatch.setattr(system, "game_running", lambda: False)
-    window.record_after_launch()                          # game not running yet: waits
+    window.obs_after_launch()                             # game not running yet: waits
     time.sleep(0.2)
     assert calls == []
     monkeypatch.setattr(system, "game_running", lambda: True)
-    window.record_after_launch(attempt=5)
-    for _ in range(20):
-        if calls:
-            break
-        time.sleep(0.05)
-    assert calls == [1]
+    window.obs_after_launch(attempt=5)
+    settle()
+    assert calls == ["record"]
+    calls.clear()
+    store.set_obs_mode("open")
+    window.obs_after_launch()
+    settle()
+    assert calls == ["open"]
+
+
+def test_obs_menu_cycles_nothing_open_record(app, monkeypatch):
+    from switcher import obs
+    window, store = app
+    monkeypatch.setattr(obs, "find_obs", lambda: "obs64.exe")
+    monkeypatch.setattr(obs, "remote_settings", lambda: {"server_enabled": True})
+    monkeypatch.setattr(obs, "minimizes_to_tray", lambda: True)    # nothing to set up: no message box
+    seen = []
+    for _ in range(3):
+        window.cycle_obs()
+        seen.append(store.read()["settings"]["obs_mode"])
+    assert seen == ["open", "record", "off"]
 
 
 def _pointer(card, y):

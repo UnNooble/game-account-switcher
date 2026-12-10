@@ -1,10 +1,12 @@
-"""Record with OBS: once the game is running, OBS records.
+"""OBS when the game starts: open it, or make it record.
 
-OBS not open: it's started in the tray with its own `--startrecording` option.
-OBS already open: it's asked to start recording through OBS's own remote control (its "WebSocket server",
-reachable from this PC only), using the port and password OBS saved in its settings. Nothing else in OBS is
-changed: your scenes and recording settings are used as they are, and you stop recording in OBS yourself.
-The password is only sent to OBS on this PC, and never written to the log.
+Open: OBS is started (if it isn't running) and left open on screen.
+Record, OBS not open: it's started in the tray with its own `--startrecording` option.
+Record, OBS already open: it's asked to start recording through OBS's own remote control (its "WebSocket
+server", reachable from this PC only), using the port and password OBS saved in its settings, and then its
+minimize button is pressed (OBS puts it in the tray if "Always minimize to system tray" is on in OBS).
+Nothing in OBS's settings is changed: your scenes and recording settings are used as they are, and you stop
+recording in OBS yourself. The password is only sent to OBS on this PC, and never written to the log.
 """
 import base64
 import hashlib
@@ -20,6 +22,10 @@ from .log import log
 
 OBS_PROCESS = "obs64.exe"
 START_ARGS = ["--startrecording", "--minimize-to-tray", "--disable-shutdown-check"]
+OPEN_ARGS = ["--disable-shutdown-check"]
+MODES = ("off", "open", "record")
+TRAY_ON_MINIMIZE = ("In OBS click File \u2192 Settings \u2192 General, and under System Tray tick \"Always minimize "
+                    "to system tray instead of task bar\".")
 ENABLE_REMOTE = ("In OBS click Tools → WebSocket Server Settings, tick \"Enable WebSocket server\", then OK. "
                  "You only do this once.")
 OUTPUT_RUNNING = 500     # OBS's answer when it's already recording
@@ -68,14 +74,56 @@ def remote_settings(appdata=None) -> dict:
         return {}
 
 
+def minimizes_to_tray(appdata=None) -> bool:
+    """OBS's own "Always minimize to system tray instead of task bar" setting (user.ini in OBS 31+, global.ini
+    before)."""
+    import configparser
+    base = Path(appdata or os.environ.get("APPDATA", "")) / "obs-studio"
+    for name in ("user.ini", "global.ini"):
+        ini = configparser.ConfigParser(strict=False, interpolation=None)
+        try:
+            ini.read(base / name, encoding="utf-8-sig")
+        except (configparser.Error, OSError):
+            continue
+        if ini.has_option("BasicWindow", "SysTrayMinimizeToTray"):
+            return ini.get("BasicWindow", "SysTrayMinimizeToTray").strip().lower() == "true"
+    return False
+
+
+def missing_obs():
+    return UserError("OBS is set to start with the game, but it wasn't found. Install OBS Studio from "
+                     "obsproject.com, or switch it off in \u00b7\u00b7\u00b7 \u2192 OBS when the game starts.")
+
+
+def open_obs(exe=None, running=None, popen=subprocess.Popen) -> str:
+    """Start OBS on screen, not recording. Returns "opened", or "already" if it was running."""
+    if obs_running() if running is None else running:
+        return "already"
+    exe = exe or find_obs()
+    if not exe:
+        raise missing_obs()
+    log("opening OBS")
+    popen([str(exe), *OPEN_ARGS], cwd=str(Path(exe).parent))
+    return "opened"
+
+
+def record(minimize=None, **kw) -> str:
+    """Record mode: start recording, then put an OBS that was already open out of the way (minimize)."""
+    result = start_recording(**kw)
+    if result in ("started", "already"):
+        if minimize is None:
+            from .system import minimize_windows as minimize
+        minimize({OBS_PROCESS})
+    return result
+
+
 def start_recording(exe=None, running=None, settings=None, popen=subprocess.Popen) -> str:
     """Make OBS record. Returns "opened" (started OBS, recording), "started" or "already" (it was recording).
     Raises UserError with what to do when it can't."""
     if not (obs_running() if running is None else running):
         exe = exe or find_obs()
         if not exe:
-            raise UserError("Record with OBS is on, but OBS wasn't found. Install OBS Studio from obsproject.com, "
-                            "or switch it off in ··· → Record with OBS.")
+            raise missing_obs()
         log("opening OBS, recording, in the tray")
         popen([str(exe), *START_ARGS], cwd=str(Path(exe).parent))
         return "opened"

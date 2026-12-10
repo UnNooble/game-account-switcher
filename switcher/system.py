@@ -130,6 +130,15 @@ def game_running() -> bool:
 def close_windows(names=TIDY_PROCESSES, skip=None) -> int:
     """Press X on the visible, normal app windows of these processes (each window once: handles in `skip` are
     left alone, and the ones closed now are added to it). Returns how many."""
+    return _press(names, 0x0010, 0, skip)          # WM_CLOSE: what the X button sends; the app decides what it means
+
+
+def minimize_windows(names) -> int:
+    """Press the minimize button on the visible, normal app windows of these processes. Returns how many."""
+    return _press(names, 0x0112, 0xF020, None)     # WM_SYSCOMMAND + SC_MINIMIZE, like clicking the button
+
+
+def _press(names, message, wparam, skip) -> int:
     try:
         import ctypes
         from ctypes import wintypes
@@ -138,7 +147,7 @@ def close_windows(names=TIDY_PROCESSES, skip=None) -> int:
         return 0
     user32 = ctypes.windll.user32
     GWL_STYLE, GWL_EXSTYLE = -16, -20
-    WS_MINIMIZEBOX, WS_EX_TOOLWINDOW, WM_CLOSE = 0x00020000, 0x00000080, 0x0010
+    WS_MINIMIZEBOX, WS_EX_TOOLWINDOW = 0x00020000, 0x00000080
     user32.GetWindowLongW.restype = ctypes.c_long
     names = {n.lower() for n in names}
     found, cache = [], {}
@@ -169,7 +178,7 @@ def close_windows(names=TIDY_PROCESSES, skip=None) -> int:
     try:
         user32.EnumWindows(visit, 0)
         for hwnd in found:
-            user32.PostMessageW(hwnd, WM_CLOSE, 0, 0)   # what the X button sends; the app decides what "close" means
+            user32.PostMessageW(hwnd, message, wparam, 0)
             if skip is not None:
                 skip.add(hwnd)
     except Exception:

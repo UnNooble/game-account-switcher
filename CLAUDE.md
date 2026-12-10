@@ -24,8 +24,9 @@ short, and don't make big changes without saying what they are.
   shapes drawn in code: never use Riot/agent artwork) and uploaded pictures (`icons/<id>.png`, re-encoded);
   `system.close_windows` tidies Riot/Overwolf windows after launch by sending WM_CLOSE (the X button: both keep
   running in the tray; never kill their processes). A second launch wakes the open app (`system.wake_*`, named event)
-- `switcher/obs.py` Record with OBS: starts OBS with `--startrecording`, or sends StartRecord to an open OBS over its
-  WebSocket server (minimal stdlib client; port/password read from OBS's own config, never logged)
+- `switcher/obs.py` OBS when the game starts (`obs_mode`: off/open/record): opens OBS, or records: `--startrecording
+  --minimize-to-tray` when closed, else StartRecord over its WebSocket server (minimal stdlib client; port/password
+  read from OBS's own config, never logged) then `system.minimize_windows`. Never edits OBS's settings
 - `tests/` engine tests use a simulated Riot Client (`FakeRiot` in `test_engine.py`); `test_ui_real.py` needs a real display
 
 ## Rules

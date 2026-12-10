@@ -533,8 +533,9 @@ class App(tk.Tk):
             ("Animations: On" if widgets.MOTION else "Animations: Off", self.toggle_animations),
             ("After the game starts: Tidy up" if self.store.read()["settings"]["tidy_after_launch"]
              else "After the game starts: Leave windows", self.toggle_tidy),
-            ("Record with OBS: On" if self.store.read()["settings"].get("obs_record") else "Record with OBS: Off",
-             self.toggle_obs),
+            ({"off": "OBS when the game starts: Nothing", "open": "OBS when the game starts: Open it",
+              "record": "OBS when the game starts: Record"}[self.store.read()["settings"].get("obs_mode", "off")],
+             self.cycle_obs),
             ({"ask": "Close button: Ask", "tray": "Close button: Minimize to tray",
               "quit": "Close button: Quit"}[self.store.read()["settings"]["close_action"]], self.cycle_close_action),
             None,
@@ -1262,7 +1263,7 @@ class App(tk.Tk):
                     if self.tray and not self.winfo_viewable():
                         self.tray.notify(APP_NAME, self.msg.cget("text") or "Done.")
                     self.after(1500, self.tidy_after_launch)
-                    self.after(1500, self.record_after_launch)
+                    self.after(1500, self.obs_after_launch)
                 elif kind == "error":
                     self.set_message(data, T.RED)
                 elif kind == "prompt":
@@ -1315,42 +1316,49 @@ class App(tk.Tk):
     def toggle_tidy(self):
         self.store.set_tidy_after_launch(not self.store.read()["settings"]["tidy_after_launch"])
 
-    def toggle_obs(self):
-        """Record with OBS: on shows what happens and anything OBS still needs; off just switches it off."""
-        if self.store.read()["settings"].get("obs_record"):
-            self.store.set_obs_record(False)
-            return
+    def cycle_obs(self):
+        """OBS when the game starts: Nothing -> Open it -> Record -> Nothing. Says what OBS still needs, if anything."""
         from . import obs
-        if not obs.find_obs():
-            self.notice("OBS not found", "Install OBS Studio (free, from obsproject.com), then switch this on again.")
+        order = list(obs.MODES)
+        mode = order[(order.index(self.store.read()["settings"].get("obs_mode", "off")) + 1) % len(order)]
+        if mode != "off" and not obs.find_obs():
+            self.store.set_obs_mode("off")
+            self.notice("OBS not found", "Install OBS Studio (free, from obsproject.com), then try again.")
             return
-        self.store.set_obs_record(True)
-        text = ("When VALORANT starts, OBS starts recording with your own OBS settings. If OBS isn't open, the app "
-                "opens it in the tray first. Stop the recording in OBS when you're done.")
+        self.store.set_obs_mode(mode)
+        if mode != "record":
+            return
+        needs = []
         if not obs.remote_settings().get("server_enabled"):
-            text += ("\n\nSo the app can also start recording when OBS is already open, turn on OBS's remote "
-                     "control once: " + obs.ENABLE_REMOTE)
-        self.notice("Record with OBS is on", text)
+            needs.append("To start recording in an OBS that's already open: " + obs.ENABLE_REMOTE)
+        if not obs.minimizes_to_tray():
+            needs.append("To send an OBS that's already open to the tray (instead of the taskbar): "
+                         + obs.TRAY_ON_MINIMIZE)
+        if needs:
+            self.notice("OBS: Record", "When VALORANT starts, OBS records with your own settings. If OBS isn't "
+                        "open, the app opens it in the tray, recording.\n\n" + "\n\n".join(needs))
 
-    def record_after_launch(self, attempt=0):
-        """Record with OBS: wait (up to 3 minutes) for the game to be running, then make OBS record. Runs on a
-        short background thread so the window never freezes; a problem is shown, and never stops the game."""
-        if not self.store.read()["settings"].get("obs_record") or self.dead:
+    def obs_after_launch(self, attempt=0):
+        """OBS when the game starts: wait (up to 3 minutes) for the game to be running, then open OBS or make it
+        record. Runs on a short background thread so the window never freezes; a problem is shown, and never
+        stops the game."""
+        mode = self.store.read()["settings"].get("obs_mode", "off")
+        if mode == "off" or self.dead:
             return
         if not system.game_running():
             if attempt < 60:
-                self.after(3000, lambda: self.record_after_launch(attempt + 1))
+                self.after(3000, lambda: self.obs_after_launch(attempt + 1))
             return
 
         def work():
             from . import obs
             try:
-                obs.start_recording()
+                obs.record() if mode == "record" else obs.open_obs()
             except UserError as exc:
                 self.events.put(("warning", str(exc)))
             except Exception as exc:
                 from .log import log
-                log(f"couldn't start OBS recording: {exc}")
+                log(f"couldn't start OBS: {exc}")
         threading.Thread(target=work, daemon=True).start()
 
     def woken(self):
