@@ -46,7 +46,7 @@ def empty() -> dict:
     return {"version": SCHEMA, "profiles": [], "active": None, "settings": {"riot_path": "", "deceive_path": "", "appear_offline": False,
                                                                        "tracker_path": "", "stats_overlay": False,
                                                                        "animations": True, "close_action": "ask",
-                                                                       "tidy_after_launch": True}}
+                                                                       "tidy_after_launch": True, "obs_record": False}}
 
 
 CLOSE_ACTIONS = ("ask", "tray", "quit")
@@ -108,6 +108,7 @@ class Store:
         data["settings"]["stats_overlay"] = bool(raw.get("settings", {}).get("stats_overlay", False))
         data["settings"]["animations"] = bool(raw.get("settings", {}).get("animations", True))
         data["settings"]["tidy_after_launch"] = bool(raw.get("settings", {}).get("tidy_after_launch", True))
+        data["settings"]["obs_record"] = bool(raw.get("settings", {}).get("obs_record", False))
         close = raw.get("settings", {}).get("close_action", "ask")
         data["settings"]["close_action"] = close if close in CLOSE_ACTIONS else "ask"
         return data
@@ -185,6 +186,12 @@ class Store:
         with self.lock:
             data = self.read()
             data["settings"]["tidy_after_launch"] = bool(value)
+            self.write(data)
+
+    def set_obs_record(self, value: bool) -> None:
+        with self.lock:
+            data = self.read()
+            data["settings"]["obs_record"] = bool(value)
             self.write(data)
 
     def set_close_action(self, value: str) -> None:

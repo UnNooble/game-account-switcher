@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from pathlib import Path
 import queue
+import threading
 import time
 import tkinter as tk
 from tkinter import filedialog
@@ -532,6 +533,8 @@ class App(tk.Tk):
             ("Animations: On" if widgets.MOTION else "Animations: Off", self.toggle_animations),
             ("After the game starts: Tidy up" if self.store.read()["settings"]["tidy_after_launch"]
              else "After the game starts: Leave windows", self.toggle_tidy),
+            ("Record with OBS: On" if self.store.read()["settings"].get("obs_record") else "Record with OBS: Off",
+             self.toggle_obs),
             ({"ask": "Close button: Ask", "tray": "Close button: Minimize to tray",
               "quit": "Close button: Quit"}[self.store.read()["settings"]["close_action"]], self.cycle_close_action),
             None,
@@ -1259,6 +1262,7 @@ class App(tk.Tk):
                     if self.tray and not self.winfo_viewable():
                         self.tray.notify(APP_NAME, self.msg.cget("text") or "Done.")
                     self.after(1500, self.tidy_after_launch)
+                    self.after(1500, self.record_after_launch)
                 elif kind == "error":
                     self.set_message(data, T.RED)
                 elif kind == "prompt":
@@ -1310,6 +1314,44 @@ class App(tk.Tk):
 
     def toggle_tidy(self):
         self.store.set_tidy_after_launch(not self.store.read()["settings"]["tidy_after_launch"])
+
+    def toggle_obs(self):
+        """Record with OBS: on shows what happens and anything OBS still needs; off just switches it off."""
+        if self.store.read()["settings"].get("obs_record"):
+            self.store.set_obs_record(False)
+            return
+        from . import obs
+        if not obs.find_obs():
+            self.notice("OBS not found", "Install OBS Studio (free, from obsproject.com), then switch this on again.")
+            return
+        self.store.set_obs_record(True)
+        text = ("When VALORANT starts, OBS starts recording with your own OBS settings. If OBS isn't open, the app "
+                "opens it in the tray first. Stop the recording in OBS when you're done.")
+        if not obs.remote_settings().get("server_enabled"):
+            text += ("\n\nSo the app can also start recording when OBS is already open, turn on OBS's remote "
+                     "control once: " + obs.ENABLE_REMOTE)
+        self.notice("Record with OBS is on", text)
+
+    def record_after_launch(self, attempt=0):
+        """Record with OBS: wait (up to 3 minutes) for the game to be running, then make OBS record. Runs on a
+        short background thread so the window never freezes; a problem is shown, and never stops the game."""
+        if not self.store.read()["settings"].get("obs_record") or self.dead:
+            return
+        if not system.game_running():
+            if attempt < 60:
+                self.after(3000, lambda: self.record_after_launch(attempt + 1))
+            return
+
+        def work():
+            from . import obs
+            try:
+                obs.start_recording()
+            except UserError as exc:
+                self.events.put(("warning", str(exc)))
+            except Exception as exc:
+                from .log import log
+                log(f"couldn't start OBS recording: {exc}")
+        threading.Thread(target=work, daemon=True).start()
 
     def woken(self):
         """The app was opened again from a shortcut: show this window (and play, for an account shortcut)."""

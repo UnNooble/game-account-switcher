@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+- **Record with OBS** (··· menu, off by default): once VALORANT is running, OBS starts recording with your own
+  OBS settings. If OBS is closed, the app opens it in the tray, recording. If it's already open, the app asks it
+  to record through OBS's remote control (Tools → WebSocket Server Settings → Enable, once). You stop the
+  recording in OBS yourself.
+
 ## 3.13.0
 - Add an account the way you sign in to Riot: buttons for Google, Apple, Facebook, Xbox, PlayStation and Other,
   like Riot's own sign-in page. The app opens Riot's sign-in window, ticks *Stay signed in* and presses that

@@ -29,6 +29,7 @@ A small Windows app for people with more than one Riot account.
 - **Hands-off first sign-in.** Enter username and password once. The app fills in Riot's sign-in window,
   ticks *Stay signed in*, presses the arrow, and launches the game.
 - **Stats overlay.** Optional switch that opens the Valorant Tracker app (through Overwolf) with the game so its overlay shows in-game. Overwolf and the Tracker app are separate programs you install once.
+- **Record with OBS.** Optional switch: when the game starts, OBS starts recording (the app opens OBS in the tray if it's closed). OBS Studio is a separate free program you install yourself.
 - **2FA inside the app.** Email, text and authenticator codes are asked for in the app and typed into Riot
   for you, one digit per box. The prompt tells you where Riot sent the code (email shows the partly
   hidden address). For Riot Mobile you approve on your phone, or ask for an email code instead.

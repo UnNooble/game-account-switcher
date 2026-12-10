@@ -229,6 +229,30 @@ def test_tidy_waits_for_the_game_and_can_be_turned_off(app, monkeypatch):
     assert calls == [] and store.read()["settings"]["tidy_after_launch"] is False
 
 
+def test_record_with_obs_waits_for_the_game_then_records(app, monkeypatch):
+    import time
+    from switcher import system, obs
+    window, store = app
+    calls = []
+    monkeypatch.setattr(obs, "start_recording", lambda: calls.append(1) or "started")
+    monkeypatch.setattr(system, "game_running", lambda: True)
+    window.record_after_launch()                          # switched off (the default): nothing happens
+    time.sleep(0.2)
+    assert calls == []
+    store.set_obs_record(True)
+    monkeypatch.setattr(system, "game_running", lambda: False)
+    window.record_after_launch()                          # game not running yet: waits
+    time.sleep(0.2)
+    assert calls == []
+    monkeypatch.setattr(system, "game_running", lambda: True)
+    window.record_after_launch(attempt=5)
+    for _ in range(20):
+        if calls:
+            break
+        time.sleep(0.05)
+    assert calls == [1]
+
+
 def _pointer(card, y):
     class E:
         x_root, y_root = card.winfo_rootx() + 50, y
