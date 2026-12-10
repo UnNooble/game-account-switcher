@@ -5,6 +5,8 @@
   OBS settings. If OBS is closed, the app opens it in the tray, recording. If it's already open, the app asks it
   to record through OBS's remote control (Tools → WebSocket Server Settings → Enable, once). You stop the
   recording in OBS yourself.
+  If Windows has reserved OBS's port (4455 is often taken by Hyper-V, WSL or Docker), the app says to
+  switch OBS to port 4444.
 
 ## 3.13.0
 - Add an account the way you sign in to Riot: buttons for Google, Apple, Facebook, Xbox, PlayStation and Other,

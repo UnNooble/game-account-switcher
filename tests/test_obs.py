@@ -95,6 +95,15 @@ def test_wrong_password_is_explained():
         obs.start_recording(running=True, settings=settings(fake.port, "nope"))
 
 
+def test_blocked_port_suggests_another():
+    s = socket.socket()
+    s.bind(("127.0.0.1", 0))
+    port = s.getsockname()[1]
+    s.close()                                              # nothing listens there now
+    with pytest.raises(UserError, match="change Server Port to 4444"):
+        obs.start_recording(running=True, settings=settings(port))
+
+
 def test_remote_control_off_says_how_to_turn_it_on():
     with pytest.raises(UserError, match="WebSocket Server Settings"):
         obs.start_recording(running=True, settings={"server_enabled": False})

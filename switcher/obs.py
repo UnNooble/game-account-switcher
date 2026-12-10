@@ -88,6 +88,13 @@ def start_recording(exe=None, running=None, settings=None, popen=subprocess.Pope
     try:
         with Remote(int(port), password) as obs:
             code = obs.request("StartRecord")
+    except ConnectionRefusedError:
+        # Nothing listening: usually Windows reserved the port (Hyper-V/WSL/Docker take ranges like 4449-4548,
+        # which holds OBS's default 4455), so OBS's server couldn't start.
+        log(f"OBS remote control: nothing listening on port {port}")
+        raise UserError(f"OBS is open, but its remote control isn't running on port {port}, so recording wasn't "
+                        "started. Windows sometimes reserves that port. In OBS click Tools → WebSocket Server "
+                        "Settings, change Server Port to 4444, then OK.") from None
     except (OSError, ValueError) as exc:
         log(f"OBS remote control: {exc}")
         raise UserError("OBS is open, but it didn't answer, so recording wasn't started. If you changed the "
