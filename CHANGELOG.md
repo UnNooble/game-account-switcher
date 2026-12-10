@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 3.14.0
 - **OBS when the game starts** (··· menu): *Nothing* (default), *Open it* or *Record*. Once VALORANT is running:
   - *Open it* starts OBS on screen, not recording (an open OBS is left as it is).
   - *Record* makes OBS record with your own OBS settings. A closed OBS is opened in the tray, recording. An open

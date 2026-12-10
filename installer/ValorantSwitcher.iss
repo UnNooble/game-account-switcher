@@ -2,7 +2,7 @@
 ; Built automatically by Build-Installer.cmd (or the GitHub workflow). Don't run by hand unless you want to.
 
 #ifndef AppVersion
-  #define AppVersion "3.13.0"
+  #define AppVersion "3.14.0"
 #endif
 #define AppName "Game Account Switcher"
 #define AppExe "ValorantSwitcher.exe"
